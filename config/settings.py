@@ -164,7 +164,27 @@ CORS_ALLOWED_ORIGINS = env_origins(
 CSRF_TRUSTED_ORIGINS = env_origins("CSRF_TRUSTED_ORIGINS", "")
 
 if not DEBUG:
-    # Hosted platforms terminate TLS at a proxy and forward the original scheme.
+    # Hosts such as PythonAnywhere terminate TLS at their proxy and forward the
+    # original scheme; trusting it makes request.is_secure() correct behind the proxy.
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = env_bool("DJANGO_SECURE_SSL_REDIRECT", True)
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+    # HSTS for this host only (short default; raise it once HTTPS is known to work).
+    # includeSubDomains and preload stay off on purpose: the app runs on a shared parent
+    # domain (*.pythonanywhere.com) that we do not control, so those two deploy-check
+    # recommendations are silenced rather than followed.
+    SECURE_HSTS_SECONDS = int(os.environ.get("DJANGO_SECURE_HSTS_SECONDS") or 3600)
+    SILENCED_SYSTEM_CHECKS = ["security.W005", "security.W021"]
+
+# Django only prints server errors to the console when DEBUG is on, so a hosted 500
+# would leave no traceback anywhere. Send them to stderr, which hosts collect in their
+# error log. 4xx responses are expected API outcomes and are not logged.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"stderr": {"class": "logging.StreamHandler"}},
+    "loggers": {
+        "django.request": {"handlers": ["stderr"], "level": "ERROR", "propagate": False},
+    },
+}
