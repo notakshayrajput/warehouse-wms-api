@@ -71,14 +71,14 @@ class _HistorySimulation:
         self.occupied: set[str] = set()
         self.sequence = 0
 
-    def wants_load(self) -> bool:
+    def wants_load(self, target: float) -> bool:
         count = len(self.occupied)
-        if count < 6:
+        if count < 3:
             return True
         if count >= 20:
             return False
-        # Drift towards ~12 pallets in stock.
-        return self.rng.random() < 0.5 + (12 - count) * 0.08
+        # Random walk that drifts towards `target` pallets in stock.
+        return self.rng.random() < 0.5 + (target - count) * 0.1
 
     def load(self, at: datetime) -> None:
         free = [code for code in self.storage_codes if code not in self.occupied]
@@ -123,7 +123,8 @@ def seed_sample_history(technician: User | None, now: datetime | None = None) ->
     with transaction.atomic():
         for fraction in fractions:
             at = start + span * fraction
-            if sim.wants_load():
+            # Stock builds up over the week (about 5 -> 13 pallets) so the chart shows a trend.
+            if sim.wants_load(target=5 + 8 * fraction):
                 sim.load(at)
             else:
                 sim.unload(at)
