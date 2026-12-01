@@ -2,9 +2,10 @@
 
 Each operation runs in one transaction and locks the target Location row with
 SELECT ... FOR UPDATE, so two concurrent requests for the same cell are
-serialised on PostgreSQL. The partial unique constraints on Pallet are the
-final safety net (and the only one on SQLite, where FOR UPDATE is a no-op):
-an IntegrityError from them is reported as a 409 conflict.
+serialised on PostgreSQL. SQLite ignores FOR UPDATE; there the IMMEDIATE
+transaction mode (config/settings.py) serialises writers instead. The partial
+unique constraints on Pallet are the final safety net: an IntegrityError from
+them is reported as a 409 conflict.
 """
 from datetime import datetime
 

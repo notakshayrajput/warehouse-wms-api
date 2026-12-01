@@ -105,6 +105,12 @@ else:
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
             "NAME": os.environ.get("SQLITE_PATH") or str(BASE_DIR / "db.sqlite3"),
+            # SQLite ignores SELECT ... FOR UPDATE. IMMEDIATE makes every atomic block
+            # take the write lock at BEGIN, so concurrent writers queue (up to `timeout`
+            # seconds) instead of failing with "database is locked" mid-transaction.
+            "OPTIONS": {"transaction_mode": "IMMEDIATE", "timeout": 20},
+            # A file (not in-memory) test DB, so the concurrency test can use real threads.
+            "TEST": {"NAME": str(BASE_DIR / "test_db.sqlite3")},
         }
     }
 
