@@ -53,7 +53,7 @@ real environment variables always take precedence. Never commit `.env`.
 | `DJANGO_SECRET_KEY` | insecure dev key (with a warning) | Required when `DJANGO_DEBUG=false` |
 | `DJANGO_DEBUG` | `true` | Set `false` when hosted |
 | `DJANGO_ALLOWED_HOSTS` | `127.0.0.1,localhost` | Comma-separated host names |
-| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated UI origins |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated UI origins (a trailing `/` is stripped) |
 | `CSRF_TRUSTED_ORIGINS` | empty | Optional; only needed for the Django admin over HTTPS |
 | `EVAL_ADMIN_USERNAME` / `EVAL_ADMIN_PASSWORD` | unset | Demo admin created by `seed_demo` |
 | `EVAL_AUDITOR_USERNAME` / `EVAL_AUDITOR_PASSWORD` | unset | Demo auditor |
@@ -85,12 +85,12 @@ no destructive reset command; to start over, point `SQLITE_PATH` at a new file.
 python manage.py test
 ```
 
-51 Django `APITestCase`/`TestCase` tests (`accounts/tests/`, `warehouse/tests/`):
+53 Django tests (`accounts/tests/`, `warehouse/tests/`, `config/tests.py`):
 login (valid, wrong password, inactive), role 403s, load/unload success and
 Movement rows, A1 and unknown-location 400s, occupied/empty/duplicate 409s,
 identifier reuse after unload, field validation, dashboard summary and history
 (today equals the live map), user admin rules (self-deactivation, last admin,
-token revocation) and `seed_demo` idempotency.
+token revocation), `seed_demo` idempotency and CORS origin parsing.
 
 ## API
 
