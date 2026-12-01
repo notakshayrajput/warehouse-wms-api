@@ -1,5 +1,10 @@
-"""Role-based DRF permissions. Unauthenticated requests still get 401 (DRF
-raises NotAuthenticated before evaluating the role)."""
+"""Role-based DRF permissions.
+
+Access is decided by the single `User.role` field rather than Django's per-model
+permission tables: the brief defines three fixed roles, and one field is easy to
+reason about, test and show in the UI. Unauthenticated requests still get 401,
+because DRF raises NotAuthenticated before a permission's role check matters.
+"""
 
 from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
@@ -11,6 +16,11 @@ Role = User.Role
 
 
 class _RolePermission(BasePermission):
+    """Allows authenticated users whose role is in `allowed_roles`.
+
+    Each subclass sets its own `message`, so a 403 tells the UI which roles may act.
+    """
+
     allowed_roles: tuple[str, ...] = ()
     message = "You do not have permission to perform this action."
 

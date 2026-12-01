@@ -50,6 +50,7 @@ def ensure_locations() -> int:
 
 
 def ensure_shuttle() -> bool:
+    """Create the single demo shuttle if missing; returns True when created."""
     _, created = Shuttle.objects.get_or_create(
         identifier="SHUTTLE-01",
         defaults={"status": Shuttle.Status.IDLE, "battery_percent": 87},

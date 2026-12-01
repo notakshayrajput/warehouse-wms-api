@@ -20,6 +20,7 @@ load_dotenv(BASE_DIR / ".env", override=False)
 
 
 def env_bool(name: str, default: bool) -> bool:
+    """Parse a boolean env var ("1/true/yes/on"); unset or blank means `default`."""
     value = os.environ.get(name)
     if value is None or value.strip() == "":
         return default
@@ -27,13 +28,17 @@ def env_bool(name: str, default: bool) -> bool:
 
 
 def env_list(name: str, default: str) -> list[str]:
+    """Parse a comma-separated env var, dropping blanks; unset or blank means `default`."""
     raw = os.environ.get(name) or default
     return [item.strip() for item in raw.split(",") if item.strip()]
 
 
 def env_origins(name: str, default: str) -> list[str]:
-    # A trailing slash (e.g. a "{ui_url}/" placeholder) would fail corsheaders' system
-    # check and stop the server from starting, so origins are normalised here.
+    """Like `env_list`, with any trailing "/" removed from each origin.
+
+    A trailing slash (e.g. a "{ui_url}/" placeholder) would fail corsheaders' system
+    check and stop the server from starting.
+    """
     return [origin.rstrip("/") for origin in env_list(name, default)]
 
 

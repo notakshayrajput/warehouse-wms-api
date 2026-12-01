@@ -118,6 +118,8 @@ class Movement(models.Model):
 
 
 class Shuttle(models.Model):
+    """Display-only shuttle state; the brief needs its status, not a simulation."""
+
     class Status(models.TextChoices):
         IDLE = "IDLE", "Idle"
         BUSY = "BUSY", "Busy"

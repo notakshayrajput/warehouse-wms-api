@@ -22,6 +22,7 @@ PALLET_RELATIONS = ("location", "stored_location", "loaded_by", "unloaded_by")
 
 
 def int_query_param(request: Request, name: str, default: int, minimum: int, maximum: int) -> int:
+    """Read an optional bounded integer query parameter, or raise a 400 naming it."""
     raw = request.query_params.get(name)
     if raw is None or raw == "":
         return default

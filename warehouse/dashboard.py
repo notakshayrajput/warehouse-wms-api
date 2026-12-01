@@ -1,4 +1,11 @@
-"""Dashboard statistics: current summary and daily occupancy history."""
+"""Dashboard statistics: current summary and daily occupancy history.
+
+History is derived from each pallet's `loaded_at`/`unloaded_at` timestamps and
+the Movement log instead of a stored daily snapshot table. That keeps a single
+source of truth (no snapshot job to schedule or keep in sync), makes backdated
+seed data appear correctly, and guarantees today's row equals the live map.
+All days are UTC calendar days.
+"""
 
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
@@ -19,6 +26,7 @@ HISTORY_DEFINITION = (
 
 
 def _day_start(day: date) -> datetime:
+    """Midnight UTC at the start of `day`."""
     return datetime.combine(day, time.min, tzinfo=UTC)
 
 
@@ -32,6 +40,10 @@ def occupied_at(moment: datetime) -> int:
 
 
 def build_summary(now: datetime | None = None) -> dict[str, Any]:
+    """Live occupancy, stock totals, today's (UTC) activity and the oldest pallet.
+
+    `now` is injectable so tests can pin the clock.
+    """
     now = now or timezone.now()
     today_start = _day_start(now.astimezone(UTC).date())
     in_stock = Pallet.objects.filter(status=Pallet.Status.IN_STOCK)
@@ -59,7 +71,7 @@ def build_history(days: int, now: datetime | None = None) -> dict[str, Any]:
     """Daily rows for the last `days` UTC days, oldest first, ending with today."""
     now = now or timezone.now()
     today = now.astimezone(UTC).date()
-    rows = []
+    rows: list[dict[str, Any]] = []
     for offset in range(days - 1, -1, -1):
         day = today - timedelta(days=offset)
         start = _day_start(day)
