@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local data and secrets
+.env
+db.sqlite3
+*.sqlite3
+staticfiles/
+
+# Tooling
+.coverage
+htmlcov/
+.idea/
+.vscode/
+test-results/
+playwright-report/
