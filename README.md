@@ -11,7 +11,8 @@ The overall project overview, design notes (`DESIGN.md`) and AI usage notes
 
 - **Python 3.12** (tested); 3.11+ should work.
 - Django 5.2, Django REST Framework 3.18. Exact versions are pinned in `requirements.txt`.
-- SQLite locally; PostgreSQL (or any `DATABASE_URL` supported by dj-database-url) when hosted.
+- SQLite, locally and on PythonAnywhere (see [Deployment](#deployment-pythonanywhere)).
+  Any `DATABASE_URL` supported by dj-database-url (e.g. PostgreSQL) also works.
 
 ## Setup
 
@@ -49,12 +50,14 @@ real environment variables always take precedence. Never commit `.env`.
 | Variable | Default | Purpose |
 |---|---|---|
 | `SQLITE_PATH` | `./db.sqlite3` | SQLite file used when `DATABASE_URL` is not set |
-| `DATABASE_URL` | unset | Hosted database URL (e.g. PostgreSQL); overrides `SQLITE_PATH` |
+| `DATABASE_URL` | unset | Optional database URL (e.g. PostgreSQL); overrides `SQLITE_PATH` |
 | `DJANGO_SECRET_KEY` | insecure dev key (with a warning) | Required when `DJANGO_DEBUG=false` |
 | `DJANGO_DEBUG` | `true` | Set `false` when hosted |
 | `DJANGO_ALLOWED_HOSTS` | `127.0.0.1,localhost` | Comma-separated host names |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated UI origins (a trailing `/` is stripped) |
 | `CSRF_TRUSTED_ORIGINS` | empty | Optional; only needed for the Django admin over HTTPS |
+| `DJANGO_SECURE_SSL_REDIRECT` | `true` | Read only when `DJANGO_DEBUG=false`; HTTP -> HTTPS redirect |
+| `DJANGO_SECURE_HSTS_SECONDS` | `3600` | Read only when `DJANGO_DEBUG=false`; HSTS `max-age` |
 | `EVAL_ADMIN_USERNAME` / `EVAL_ADMIN_PASSWORD` | unset | Demo admin created by `seed_demo` |
 | `EVAL_AUDITOR_USERNAME` / `EVAL_AUDITOR_PASSWORD` | unset | Demo auditor |
 | `EVAL_TECHNICIAN_USERNAME` / `EVAL_TECHNICIAN_PASSWORD` | unset | Demo technician |
@@ -79,11 +82,16 @@ Idempotent and non-destructive; safe to run on every deploy:
 Running it twice creates no duplicate users, locations, shuttles or pallets. There is
 no destructive reset command; to start over, point `SQLITE_PATH` at a new file.
 
-## Tests
+## Tests and linting
 
 ```bash
 python manage.py test
+pip install -r requirements-dev.txt   # ruff, dev only
+ruff check . && ruff format --check .
 ```
+
+Ruff is configured in `pyproject.toml` (line length 100; rules E, F, I, B, UP, DJ;
+migrations excluded).
 
 58 Django tests (`accounts/tests/`, `warehouse/tests/`, `config/tests.py`):
 login (valid, wrong password, inactive), role 403s, load/unload success and
@@ -149,32 +157,128 @@ of the day (23:59:59.999 UTC), or right now for today, computed from each pallet
 `loaded_at` / `unloaded_at`. `free = 24 - occupied`. `loads` / `unloads` count the
 movements recorded that day. Today's value therefore always matches the live map.
 
-## Local (SQLite) vs hosted differences
+## Deployment (PythonAnywhere)
 
-| | Local evaluation | Hosted |
-|---|---|---|
-| Database | SQLite at `SQLITE_PATH` | `DATABASE_URL` (PostgreSQL) |
-| Concurrency | `select_for_update()` is a no-op on SQLite, so transactions use `transaction_mode: IMMEDIATE` (20 s busy timeout): each write transaction takes the database write lock at `BEGIN` and concurrent writers wait their turn, then get a normal 409 if the cell was taken | Real row locks on the location (`select_for_update()`) |
-| Server | `runserver 127.0.0.1:<port> --noreload` | `gunicorn config.wsgi` |
-| Debug / static | `DJANGO_DEBUG=true`, runserver serves admin static | `DJANGO_DEBUG=false`, run `python manage.py collectstatic --noinput`; WhiteNoise serves it |
-| Secrets | Optional dev fallback key | `DJANGO_SECRET_KEY` required |
+Hosted at <https://notakshayrajput.pythonanywhere.com> (free tier, Python 3.12, manual
+WSGI configuration, SQLite on the persistent disk). Paths below use the account name
+`notakshayrajput`.
 
-Hosted start sequence:
+### 1. Code and virtualenv (Bash console)
 
 ```bash
+cd ~
+git clone <repository-url> warehouse-wms-api
+cd ~/warehouse-wms-api
+mkvirtualenv --python=/usr/bin/python3.12 wms-api   # creates and activates ~/.virtualenvs/wms-api
+# (equivalent without virtualenvwrapper: python3.12 -m venv ~/.virtualenvs/wms-api
+#  && source ~/.virtualenvs/wms-api/bin/activate)
+pip install -r requirements.txt
+```
+
+### 2. Production settings in `.env`
+
+```bash
+mkdir -p ~/data                      # persistent home for the SQLite file, outside the repo
+cp .env.example .env
+chmod 600 .env
+python -c "import secrets; print(secrets.token_urlsafe(50))"   # copy the output
+nano .env
+```
+
+Set these values and **delete the `EVAL_*` lines** (demo passwords are never stored on
+the server; they are exported for one command in step 3):
+
+```dotenv
+DJANGO_SECRET_KEY=<the generated value>
+DJANGO_DEBUG=false
+DJANGO_ALLOWED_HOSTS=notakshayrajput.pythonanywhere.com
+CORS_ALLOWED_ORIGINS=https://<your-ui>.vercel.app
+CSRF_TRUSTED_ORIGINS=https://notakshayrajput.pythonanywhere.com
+DJANGO_SECURE_SSL_REDIRECT=
+DJANGO_SECURE_HSTS_SECONDS=
+SQLITE_PATH=/home/notakshayrajput/data/wms.sqlite3
+DATABASE_URL=
+```
+
+### 3. Database, static files and demo data (same console, virtualenv active)
+
+```bash
+python manage.py check --deploy          # expect: no issues (2 silenced)
+python manage.py migrate --noinput
+python manage.py collectstatic --noinput # -> ~/warehouse-wms-api/staticfiles
+
+# Demo users: exported in this console only (read -s keeps passwords out of history).
+export EVAL_ADMIN_USERNAME=demo_admin EVAL_AUDITOR_USERNAME=demo_auditor EVAL_TECHNICIAN_USERNAME=demo_technician
+read -rsp "Admin password: " EVAL_ADMIN_PASSWORD; echo
+read -rsp "Auditor password: " EVAL_AUDITOR_PASSWORD; echo
+read -rsp "Technician password: " EVAL_TECHNICIAN_PASSWORD; echo
+export EVAL_ADMIN_PASSWORD EVAL_AUDITOR_PASSWORD EVAL_TECHNICIAN_PASSWORD
+python manage.py seed_demo
+unset EVAL_ADMIN_PASSWORD EVAL_AUDITOR_PASSWORD EVAL_TECHNICIAN_PASSWORD
+```
+
+### 4. Web tab
+
+| Setting | Value |
+|---|---|
+| Source code | `/home/notakshayrajput/warehouse-wms-api` |
+| Working directory | `/home/notakshayrajput/warehouse-wms-api` |
+| Virtualenv | `/home/notakshayrajput/.virtualenvs/wms-api` |
+| WSGI configuration file | Open `/var/www/notakshayrajput_pythonanywhere_com_wsgi.py`, replace its whole content with [`deploy/pythonanywhere_wsgi.py`](deploy/pythonanywhere_wsgi.py), save |
+| Static files | URL `/static/` -> Directory `/home/notakshayrajput/warehouse-wms-api/staticfiles` |
+| Security | **Force HTTPS**: enabled |
+
+Click **Reload**, then check that `https://notakshayrajput.pythonanywhere.com/health/`
+returns `{"status": "ok"}`. Point the UI's `VITE_API_BASE_URL` at
+`https://notakshayrajput.pythonanywhere.com` and make sure the UI's exact origin is in
+`CORS_ALLOWED_ORIGINS`.
+
+**Updating:**
+
+```bash
+cd ~/warehouse-wms-api && workon wms-api
+git pull
 pip install -r requirements.txt
 python manage.py migrate --noinput
 python manage.py collectstatic --noinput
-python manage.py seed_demo
-gunicorn config.wsgi --bind 0.0.0.0:$PORT
 ```
 
-Free hosting tiers may sleep when idle; the first request after a cold start is slow.
+then **Reload** on the Web tab. Server errors (with tracebacks) appear in the error log
+linked from the Web tab.
+
+### Production settings and `check --deploy`
+
+With `DJANGO_DEBUG=false` the settings require `DJANGO_SECRET_KEY` (startup fails
+without it) and enable `SECURE_PROXY_SSL_HEADER` (TLS ends at PythonAnywhere's proxy),
+`SECURE_SSL_REDIRECT`, secure session and CSRF cookies, HSTS (`max-age` 3600 by default;
+raise `DJANGO_SECURE_HSTS_SECONDS` once HTTPS is confirmed), WhiteNoise as a fallback
+static server, and logging of server errors to stderr. `manage.py check --deploy` then
+reports no issues. Two recommendations are intentionally silenced in
+`config/settings.py`: `security.W005` (HSTS `includeSubDomains`) and `security.W021`
+(HSTS preload). The app lives on the shared `pythonanywhere.com` parent domain, which we
+do not control and must not pin to HTTPS for other tenants' subdomains.
+
+## Local vs hosted differences
+
+| | Local / evaluator run | PythonAnywhere |
+|---|---|---|
+| Database | SQLite at `SQLITE_PATH` (the evaluator supplies a temporary file; default `./db.sqlite3`) | SQLite at `/home/notakshayrajput/data/wms.sqlite3` on the persistent disk: survives reloads and redeploys, and lives outside the repo so `git` never touches it |
+| Concurrency | `select_for_update()` is a no-op on SQLite, so transactions use `transaction_mode: IMMEDIATE` (20 s busy timeout): each write transaction takes the write lock at `BEGIN`, concurrent writers wait their turn, then get a normal 409 if the cell was taken | Same SQLite locking. The free tier also has a single web worker, so requests are handled one at a time |
+| Server | `runserver 127.0.0.1:<port> --noreload` | PythonAnywhere's uWSGI, via the WSGI file above |
+| Debug / static | `DJANGO_DEBUG=true`; runserver serves admin static | `DJANGO_DEBUG=false`; `collectstatic` into `staticfiles/`, served by the `/static/` mapping |
+| HTTPS | Plain HTTP on localhost | Force HTTPS, `SECURE_SSL_REDIRECT`, HSTS, secure cookies |
+| Secrets | Optional dev fallback key; `EVAL_*` may sit in a local `.env` | `.env` (chmod 600) holds `DJANGO_SECRET_KEY`; `EVAL_*` are only exported for the `seed_demo` run |
+| Availability | While the evaluator runs it | Always on, no cold starts. Free-tier web apps expire unless extended: use the extend button on the Web tab before the date shown there (monthly) |
+
+Other hosts: `config/wsgi.py` works with `gunicorn config.wsgi`, and `DATABASE_URL`
+(e.g. PostgreSQL, where `select_for_update()` takes real row locks) overrides
+`SQLITE_PATH`.
 
 ## Project layout
 
 ```
 config/        settings, urls, wsgi/asgi, /health/ view
+deploy/        pythonanywhere_wsgi.py (WSGI file template for PythonAnywhere)
 accounts/      custom User (role), role permissions, auth + user admin views,
                services.py (admin safety rules), demo_users.py (EVAL_* accounts)
 warehouse/     Location, Pallet, Movement, Shuttle models
