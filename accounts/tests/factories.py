@@ -1,4 +1,5 @@
 """Small helpers shared by the API test suites."""
+
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 

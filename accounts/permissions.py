@@ -1,5 +1,6 @@
 """Role-based DRF permissions. Unauthenticated requests still get 401 (DRF
 raises NotAuthenticated before evaluating the role)."""
+
 from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
 from rest_framework.views import APIView

@@ -5,6 +5,7 @@ With IMMEDIATE transactions the second thread is still queued at BEGIN, so the
 barrier times out and the first thread carries on; without them both threads hold
 read locks and one INSERT fails with "database is locked" (a 500 in the API).
 """
+
 import threading
 import uuid
 from unittest import mock

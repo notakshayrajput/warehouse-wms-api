@@ -1,6 +1,6 @@
 """Dashboard statistics: current summary and daily occupancy history."""
-from datetime import date, datetime, time, timedelta
-from datetime import timezone as dt_timezone
+
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
 from django.db.models import Q, Sum
@@ -19,7 +19,7 @@ HISTORY_DEFINITION = (
 
 
 def _day_start(day: date) -> datetime:
-    return datetime.combine(day, time.min, tzinfo=dt_timezone.utc)
+    return datetime.combine(day, time.min, tzinfo=UTC)
 
 
 def occupied_at(moment: datetime) -> int:
@@ -33,7 +33,7 @@ def occupied_at(moment: datetime) -> int:
 
 def build_summary(now: datetime | None = None) -> dict[str, Any]:
     now = now or timezone.now()
-    today_start = _day_start(now.astimezone(dt_timezone.utc).date())
+    today_start = _day_start(now.astimezone(UTC).date())
     in_stock = Pallet.objects.filter(status=Pallet.Status.IN_STOCK)
     occupied = in_stock.count()
     today_movements = Movement.objects.filter(created_at__gte=today_start)
@@ -58,7 +58,7 @@ def build_summary(now: datetime | None = None) -> dict[str, Any]:
 def build_history(days: int, now: datetime | None = None) -> dict[str, Any]:
     """Daily rows for the last `days` UTC days, oldest first, ending with today."""
     now = now or timezone.now()
-    today = now.astimezone(dt_timezone.utc).date()
+    today = now.astimezone(UTC).date()
     rows = []
     for offset in range(days - 1, -1, -1):
         day = today - timedelta(days=offset)

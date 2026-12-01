@@ -7,7 +7,9 @@ from config.settings import env_origins
 
 class EnvOriginsTests(SimpleTestCase):
     def test_trailing_slashes_and_blanks_are_removed(self) -> None:
-        with mock.patch.dict("os.environ", {"X_ORIGINS": " http://127.0.0.1:5173/ , ,http://localhost:3000"}):
+        with mock.patch.dict(
+            "os.environ", {"X_ORIGINS": " http://127.0.0.1:5173/ , ,http://localhost:3000"}
+        ):
             self.assertEqual(
                 env_origins("X_ORIGINS", ""),
                 ["http://127.0.0.1:5173", "http://localhost:3000"],

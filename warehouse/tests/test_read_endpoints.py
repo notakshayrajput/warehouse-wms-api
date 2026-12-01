@@ -54,16 +54,18 @@ class ReadEndpointTests(APITestCase):
         self.assertEqual(numbers("?status=UNLOADED"), ["P-2"])
         self.assertEqual(numbers("?status=ALL"), ["P-2", "P-1"])  # newest first
         self.assertEqual(numbers("?status=ALL&search=olive"), ["P-2"])
-        self.assertEqual(self.client.get("/api/pallets/?status=LOST").status_code,
-                         status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            self.client.get("/api/pallets/?status=LOST").status_code, status.HTTP_400_BAD_REQUEST
+        )
 
     def test_pallet_detail_and_404(self) -> None:
         load("B2", "P-1")
         pallet_id = self.client.get("/api/pallets/").data[0]["id"]
 
         self.assertEqual(self.client.get(f"/api/pallets/{pallet_id}/").data["location"], "B2")
-        self.assertEqual(self.client.get("/api/pallets/9999/").status_code,
-                         status.HTTP_404_NOT_FOUND)
+        self.assertEqual(
+            self.client.get("/api/pallets/9999/").status_code, status.HTTP_404_NOT_FOUND
+        )
 
     def test_movements_newest_first_with_limit(self) -> None:
         load("B2", "P-1")
@@ -76,8 +78,9 @@ class ReadEndpointTests(APITestCase):
         self.assertEqual(response.data[0]["movement_type"], "UNLOAD")
         self.assertEqual(response.data[0]["location"], "B2")
         self.assertEqual(response.data[0]["pallet_number"], "P-1")
-        self.assertEqual(self.client.get("/api/movements/?limit=500").status_code,
-                         status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            self.client.get("/api/movements/?limit=500").status_code, status.HTTP_400_BAD_REQUEST
+        )
 
     def test_shuttle(self) -> None:
         ensure_shuttle()

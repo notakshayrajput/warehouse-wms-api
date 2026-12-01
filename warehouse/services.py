@@ -7,6 +7,7 @@ transaction mode (config/settings.py) serialises writers instead. The partial
 unique constraints on Pallet are the final safety net: an IntegrityError from
 them is reported as a 409 conflict.
 """
+
 from datetime import datetime
 
 from django.db import IntegrityError, transaction

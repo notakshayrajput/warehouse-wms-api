@@ -1,5 +1,4 @@
-from datetime import datetime, timedelta
-from datetime import timezone as dt_timezone
+from datetime import UTC, datetime, timedelta
 
 from django.utils import timezone
 from rest_framework import status
@@ -64,9 +63,7 @@ class DashboardTests(APITestCase):
         self.assertEqual(data["oldest_pallet"]["pallet_number"], "P-1")
 
     def test_history_counts_end_of_day_stock(self) -> None:
-        today = timezone.now().astimezone(dt_timezone.utc).replace(
-            hour=0, minute=0, second=0, microsecond=0
-        )
+        today = timezone.now().astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
         # Loaded 3 days ago, unloaded 1 day ago: in stock at the end of days -3 and -2.
         load("C3", "P-OLD", "Rice", at=today - timedelta(days=3) + timedelta(hours=9))
         services.unload_pallet(

@@ -1,4 +1,5 @@
 """User administration rules shared by the PATCH and DELETE user endpoints."""
+
 from typing import Any
 
 from django.db import transaction
@@ -20,8 +21,10 @@ def ensure_admin_access_kept(
     actor: User, target: User, *, new_role: str, new_is_active: bool
 ) -> None:
     """Reject changes that would lock admins out of user administration."""
-    loses_admin = target.is_active and target.role == User.Role.ADMIN and (
-        new_role != User.Role.ADMIN or not new_is_active
+    loses_admin = (
+        target.is_active
+        and target.role == User.Role.ADMIN
+        and (new_role != User.Role.ADMIN or not new_is_active)
     )
     if not loses_admin:
         return

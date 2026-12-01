@@ -1,4 +1,5 @@
 """Demo accounts whose credentials come only from EVAL_* environment variables."""
+
 import os
 from dataclasses import dataclass
 

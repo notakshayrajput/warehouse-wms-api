@@ -46,8 +46,11 @@ class SeedDemoTests(TestCase):
         self.assertEqual(first["locations"], 25)
         self.assertEqual(first["shuttles"], 1)
 
-        for role, prefix in (("ADMIN", "ADMIN"), ("AUDITOR", "AUDITOR"),
-                             ("TECHNICIAN", "TECHNICIAN")):
+        for role, prefix in (
+            ("ADMIN", "ADMIN"),
+            ("AUDITOR", "AUDITOR"),
+            ("TECHNICIAN", "TECHNICIAN"),
+        ):
             user = User.objects.get(username=DEMO_ENV[f"EVAL_{prefix}_USERNAME"])
             self.assertEqual(user.role, role)
             self.assertTrue(user.check_password(DEMO_ENV[f"EVAL_{prefix}_PASSWORD"]))

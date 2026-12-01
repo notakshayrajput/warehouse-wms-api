@@ -1,7 +1,7 @@
 """Idempotent demo data: grid locations, the shuttle and 7 days of sample history."""
+
 import random
-from datetime import datetime, time, timedelta
-from datetime import timezone as dt_timezone
+from datetime import UTC, datetime, time, timedelta
 
 from django.db import transaction
 from django.utils import timezone
@@ -112,8 +112,8 @@ def seed_sample_history(technician: User | None, now: datetime | None = None) ->
         return 0
 
     now = now or timezone.now()
-    today = now.astimezone(dt_timezone.utc).date()
-    start = datetime.combine(today - timedelta(days=HISTORY_DAYS), time.min, tzinfo=dt_timezone.utc)
+    today = now.astimezone(UTC).date()
+    start = datetime.combine(today - timedelta(days=HISTORY_DAYS), time.min, tzinfo=UTC)
     span = (now - timedelta(hours=1)) - start
 
     rng = random.Random(HISTORY_SEED)

@@ -118,8 +118,10 @@ class UserAdminTests(APITestCase):
         # Via the API the actor is always another active admin, so the
         # last-admin rule is exercised directly on the service function.
         actor = make_user("helper", User.Role.TECHNICIAN)
-        for change in ({"new_role": "ADMIN", "new_is_active": False},
-                       {"new_role": "AUDITOR", "new_is_active": True}):
+        for change in (
+            {"new_role": "ADMIN", "new_is_active": False},
+            {"new_role": "AUDITOR", "new_is_active": True},
+        ):
             with self.subTest(change=change), self.assertRaises(AdminRuleViolation):
                 ensure_admin_access_kept(actor, self.admin, **change)
 
@@ -199,8 +201,7 @@ class StaffFlagTests(APITestCase):
     def test_created_admin_gets_staff_flags(self) -> None:
         payload = {"username": "newboss", "password": NEW_PASSWORD, "role": "ADMIN"}
 
-        self.assertEqual(self.client.post(USERS_URL, payload).status_code,
-                         status.HTTP_201_CREATED)
+        self.assertEqual(self.client.post(USERS_URL, payload).status_code, status.HTTP_201_CREATED)
         created = User.objects.get(username="newboss")
         self.assertTrue(created.is_staff and created.is_superuser)
 

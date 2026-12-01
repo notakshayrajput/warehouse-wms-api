@@ -42,8 +42,7 @@ class OperationPermissionTests(APITestCase):
     def test_admin_can_load(self) -> None:
         client = client_for(make_user("boss", User.Role.ADMIN))
 
-        self.assertEqual(client.post(LOAD_URL, load_payload()).status_code,
-                         status.HTTP_201_CREATED)
+        self.assertEqual(client.post(LOAD_URL, load_payload()).status_code, status.HTTP_201_CREATED)
 
 
 class LoadTests(APITestCase):

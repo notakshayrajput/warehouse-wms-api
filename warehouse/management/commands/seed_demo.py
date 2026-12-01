@@ -18,7 +18,9 @@ class Command(BaseCommand):
         self.stdout.write(f"Locations: {created_locations} created (25 expected in total).")
 
         shuttle_created = ensure_shuttle()
-        self.stdout.write(f"Shuttle SHUTTLE-01: {'created' if shuttle_created else 'already present'}.")
+        self.stdout.write(
+            f"Shuttle SHUTTLE-01: {'created' if shuttle_created else 'already present'}."
+        )
 
         users, warnings = ensure_demo_users()
         for warning in warnings:
