@@ -167,7 +167,7 @@ WSGI configuration, SQLite on the persistent disk). Paths below use the account 
 
 ```bash
 cd ~
-git clone <repository-url> warehouse-wms-api
+git clone https://github.com/notakshayrajput/warehouse-wms-api.git warehouse-wms-api
 cd ~/warehouse-wms-api
 mkvirtualenv --python=/usr/bin/python3.12 wms-api   # creates and activates ~/.virtualenvs/wms-api
 # (equivalent without virtualenvwrapper: python3.12 -m venv ~/.virtualenvs/wms-api
@@ -192,7 +192,7 @@ the server; they are exported for one command in step 3):
 DJANGO_SECRET_KEY=<the generated value>
 DJANGO_DEBUG=false
 DJANGO_ALLOWED_HOSTS=notakshayrajput.pythonanywhere.com
-CORS_ALLOWED_ORIGINS=https://<your-ui>.vercel.app
+CORS_ALLOWED_ORIGINS=https://warehouse-wms-ui.vercel.app
 CSRF_TRUSTED_ORIGINS=https://notakshayrajput.pythonanywhere.com
 DJANGO_SECURE_SSL_REDIRECT=
 DJANGO_SECURE_HSTS_SECONDS=
