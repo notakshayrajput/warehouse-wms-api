@@ -16,5 +16,12 @@ class User(AbstractUser):
     def is_admin_role(self) -> bool:
         return self.role == self.Role.ADMIN
 
+    def sync_staff_flags(self) -> None:
+        """Derive Django's is_staff/is_superuser from `role` (call before saving).
+
+        /admin/ checks these flags, not `role`, so a demoted admin must lose them.
+        """
+        self.is_staff = self.is_superuser = self.is_admin_role
+
     def __str__(self) -> str:
         return f"{self.username} ({self.role})"

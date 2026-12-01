@@ -82,6 +82,7 @@ class UserCreateSerializer(serializers.Serializer):
         password = validated_data.pop("password")
         user = User(**validated_data)
         user.set_password(password)
+        user.sync_staff_flags()
         user.save()
         return user
 

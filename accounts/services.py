@@ -45,6 +45,7 @@ def update_user(actor: User, target: User, changes: dict[str, Any]) -> User:
 
     for field, value in changes.items():
         setattr(target, field, value)
+    target.sync_staff_flags()
     target.save()
     if not target.is_active:
         revoke_tokens(target)

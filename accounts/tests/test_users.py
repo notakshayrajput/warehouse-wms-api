@@ -1,3 +1,4 @@
+from django.test import TestCase
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -176,3 +177,39 @@ class UserAdminTests(APITestCase):
         response = self.client.patch(f"{USERS_URL}99999/", {"role": "AUDITOR"})
 
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+
+class StaffFlagTests(APITestCase):
+    """/admin/ checks is_staff/is_superuser, so they must follow `role`."""
+
+    def setUp(self) -> None:
+        self.client = client_for(make_user("boss", User.Role.ADMIN))
+
+    def test_role_change_updates_staff_flags(self) -> None:
+        other = make_user("other", User.Role.ADMIN)
+
+        self.client.patch(user_url(other), {"role": "AUDITOR"})
+        other.refresh_from_db()
+        self.assertFalse(other.is_staff or other.is_superuser)
+
+        self.client.patch(user_url(other), {"role": "ADMIN"})
+        other.refresh_from_db()
+        self.assertTrue(other.is_staff and other.is_superuser)
+
+    def test_created_admin_gets_staff_flags(self) -> None:
+        payload = {"username": "newboss", "password": NEW_PASSWORD, "role": "ADMIN"}
+
+        self.assertEqual(self.client.post(USERS_URL, payload).status_code,
+                         status.HTTP_201_CREATED)
+        created = User.objects.get(username="newboss")
+        self.assertTrue(created.is_staff and created.is_superuser)
+
+
+class DjangoAdminIsReadOnlyTests(TestCase):
+    def setUp(self) -> None:
+        self.client.force_login(make_user("boss", User.Role.ADMIN))
+
+    def test_pallets_can_be_viewed_but_not_added(self) -> None:
+        self.assertEqual(self.client.get("/admin/warehouse/pallet/").status_code, 200)
+        self.assertEqual(self.client.get("/admin/warehouse/pallet/add/").status_code, 403)
+        self.assertEqual(self.client.get("/admin/accounts/user/add/").status_code, 403)

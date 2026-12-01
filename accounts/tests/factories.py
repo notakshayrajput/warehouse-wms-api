@@ -10,6 +10,7 @@ TEST_PASSWORD = "Correct-Horse-Battery-42"
 def make_user(username: str, role: str, *, is_active: bool = True) -> User:
     user = User(username=username, role=role, is_active=is_active)
     user.set_password(TEST_PASSWORD)
+    user.sync_staff_flags()
     user.save()
     return user
 

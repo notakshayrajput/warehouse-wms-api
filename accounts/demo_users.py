@@ -36,17 +36,11 @@ def ensure_demo_users() -> tuple[dict[str, User], list[str]]:
                 f"and {account.password_var}."
             )
             continue
-        is_admin = account.role == User.Role.ADMIN
-        user, _ = User.objects.update_or_create(
-            username=username,
-            defaults={
-                "role": account.role,
-                "is_active": True,
-                "is_staff": is_admin,
-                "is_superuser": is_admin,
-            },
-        )
+        user = User.objects.filter(username=username).first() or User(username=username)
+        user.role = account.role
+        user.is_active = True
+        user.sync_staff_flags()
         user.set_password(password)
-        user.save(update_fields=["password"])
+        user.save()
         users[account.role] = user
     return users, warnings

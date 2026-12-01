@@ -69,7 +69,7 @@ Idempotent and non-destructive; safe to run on every deploy:
 1. Ensures the 25 grid locations (A1 = transfer point) and shuttle `SHUTTLE-01`
    (IDLE, 87%). The grid is also created by migration `warehouse/0002`.
 2. Creates or updates the three `EVAL_*` demo users (sets role, re-activates,
-   resets the password). The admin also gets `is_staff`/`is_superuser` for `/admin/`.
+   resets the password).
 3. **Only if the pallet table is empty**, generates sample history: a deterministic
    (`random.Random(2026)`) simulation of loads and unloads from 7 days ago 00:00 UTC
    until one hour ago, run through the same `load_pallet`/`unload_pallet` services as
@@ -85,12 +85,15 @@ no destructive reset command; to start over, point `SQLITE_PATH` at a new file.
 python manage.py test
 ```
 
-53 Django tests (`accounts/tests/`, `warehouse/tests/`, `config/tests.py`):
+58 Django tests (`accounts/tests/`, `warehouse/tests/`, `config/tests.py`):
 login (valid, wrong password, inactive), role 403s, load/unload success and
 Movement rows, A1 and unknown-location 400s, occupied/empty/duplicate 409s,
 identifier reuse after unload, field validation, dashboard summary and history
 (today equals the live map), user admin rules (self-deactivation, last admin,
-token revocation), `seed_demo` idempotency and CORS origin parsing.
+token revocation, staff flags follow role, read-only `/admin/`), concurrent loads on
+SQLite (two threads, same cell -> one 201 + one 409), `seed_demo` idempotency and CORS
+origin parsing. Tests use a throwaway file database (`test_db.sqlite3`, removed
+afterwards) so the concurrency test can use real threads.
 
 ## API
 
@@ -127,11 +130,17 @@ stock, `401` without a valid token, `403` when the role is not allowed, `404` un
 - Each load creates a new pallet record; pallet number (stored uppercase) and barcode
   must be unique only among in-stock pallets, so they can be reused after unload.
 - Load and unload run in one transaction with `SELECT ... FOR UPDATE` on the location
-  row. Partial unique constraints in the database are the final guard; a constraint
-  violation from a concurrent request is returned as 409.
+  row (on SQLite, IMMEDIATE transactions serialise writers instead). Partial unique
+  constraints in the database are the final guard; a constraint violation from a
+  concurrent request is returned as 409.
 - Passwords: 12-128 characters, no whitespace, plus Django's password validators.
   Usernames are unique case-insensitively.
 - Admins cannot deactivate or demote themselves, and the last active admin is protected.
+- Django's `is_staff`/`is_superuser` are derived from `role` (`User.sync_staff_flags`),
+  so only ADMIN-role users can sign in to `/admin/`, and a demoted admin loses it.
+  `/admin/` is read-only for users, locations, pallets and movements: every write
+  goes through the API services (A1 rule, admin safeguards, Movement audit trail).
+  Only the shuttle's display status can be edited there.
 
 ### Dashboard history definition
 
@@ -145,7 +154,7 @@ movements recorded that day. Today's value therefore always matches the live map
 | | Local evaluation | Hosted |
 |---|---|---|
 | Database | SQLite at `SQLITE_PATH` | `DATABASE_URL` (PostgreSQL) |
-| Row locking | `select_for_update()` is a no-op; SQLite serialises writes and the partial unique constraints catch conflicts | Real row locks on the location |
+| Concurrency | `select_for_update()` is a no-op on SQLite, so transactions use `transaction_mode: IMMEDIATE` (20 s busy timeout): each write transaction takes the database write lock at `BEGIN` and concurrent writers wait their turn, then get a normal 409 if the cell was taken | Real row locks on the location (`select_for_update()`) |
 | Server | `runserver 127.0.0.1:<port> --noreload` | `gunicorn config.wsgi` |
 | Debug / static | `DJANGO_DEBUG=true`, runserver serves admin static | `DJANGO_DEBUG=false`, run `python manage.py collectstatic --noinput`; WhiteNoise serves it |
 | Secrets | Optional dev fallback key | `DJANGO_SECRET_KEY` required |
